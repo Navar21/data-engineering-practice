@@ -1,4 +1,6 @@
+import great_expectations as ge
 from pyspark.sql import SparkSession
+from pyspark.sql.functions import *
 from pyspark.sql.functions import (
     col,
     to_timestamp,
@@ -57,6 +59,40 @@ df = df.withColumn(
 df = df.withColumn(
     "date", date_format(col("started_at"), "yyyy-MM-dd")
 )
+
+# Initialize Great Expectations
+context = ge.get_context()
+
+# Register Spark as a data source
+data_source = context.data_sources.add_spark(
+    name="divvy_spark"
+)
+
+# Register the DataFrame as a data asset
+data_asset = data_source.add_dataframe_asset(
+    name="divvy_trips"
+)
+
+# Create a batch definition
+batch_definition = data_asset.add_batch_definition_whole_dataframe(
+    name="all_trips"
+)
+
+# Pass the Spark DataFrame to GE
+batch = batch_definition.get_batch(
+    batch_parameters={"dataframe": df}
+)
+
+# Set expectation for trip duration column
+expectation = ge.expectations.ExpectColumnValuesToBeBetween(
+    column="duration_seconds",
+    min_value=1,
+    max_value=86400,
+    mostly=1.0
+)
+
+results = batch.validate(expectation)
+print(results)
 
 daily_durations = df.groupBy("date").agg(
     _sum("duration_seconds").alias("total_duration_seconds")
