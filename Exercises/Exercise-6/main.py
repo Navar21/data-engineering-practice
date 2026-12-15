@@ -9,8 +9,7 @@ def write_to_reports(df, report_dir):
     df2 = next((frame for frame in df if "ride_id" in frame.columns), None)
 
     # Normalize columns
-    df1 = df1.withColumnRenamed("started_at", "start_time") \
-             .withColumn("date", to_date("start_time")) \
+    df1 = df1.withColumn("date", to_date("start_time")) \
              .withColumn("month", month("date")) \
              .withColumn("age", year("date") - col("birthyear")) \
              .withColumn("tripduration", coalesce("tripduration", lit(0.0)))
