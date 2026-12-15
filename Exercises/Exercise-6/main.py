@@ -5,10 +5,12 @@ from pathlib import Path
 import zipfile
 
 def write_to_reports(df, report_dir):
-    df1 = df[0]
-    df2 = df[1]
+    df1 = next((frame for frame in df if "birthyear" in frame.columns), None)
+    df2 = next((frame for frame in df if "ride_id" in frame.columns), None)
+
     # Normalize columns
-    df1 = df1.withColumn("date", to_date("start_time")) \
+    df1 = df1.withColumnRenamed("started_at", "start_time") \
+             .withColumn("date", to_date("start_time")) \
              .withColumn("month", month("date")) \
              .withColumn("age", year("date") - col("birthyear")) \
              .withColumn("tripduration", coalesce("tripduration", lit(0.0)))
