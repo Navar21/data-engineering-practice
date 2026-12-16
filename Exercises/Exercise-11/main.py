@@ -119,11 +119,6 @@ def run(raw_dir: str = "data/raw", output_dir: str = "output") -> None:
 
 def main():
     run()
-    trips_1 = pl.read_parquet(Path("output/bronze") / "trips" / "year=2024"/"month=1"/"*.parquet")
-    rejected = pl.read_parquet(Path("output/bronze") / "_rejects" / "trips_rejects.parquet")
-
-    print(trips_1)
-    print(rejected)
 
 if __name__ == "__main__":
     main()
