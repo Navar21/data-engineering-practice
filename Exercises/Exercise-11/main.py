@@ -2,7 +2,7 @@ import polars as pl
 from pathlib import Path
 from datetime import datetime, timezone
 
-def run(raw_dir: str = "data/raw", output_dir: str = "output/bronze") -> None:
+def run(raw_dir: str = "data/raw", output_dir: str = "output") -> None:
     """Ingest every raw CSV in `raw_dir` into the bronze layer under `output_dir`.
 
     See README.md for the required output layout, schema and rules.
@@ -30,6 +30,7 @@ def run(raw_dir: str = "data/raw", output_dir: str = "output/bronze") -> None:
     
     expected_cols = list(RAW_SCHEMA.keys())
     rejected = []
+    ingested_at = datetime.now(timezone.utc)
     for csv_file in csv_files:
         lazy_df = pl.scan_csv(csv_file)
 
@@ -75,9 +76,9 @@ def run(raw_dir: str = "data/raw", output_dir: str = "output/bronze") -> None:
                 .alias("reject_reason")
             ) \
             .with_columns(
-                pl.lit(str(csv_file)).alias("source_file")
+                pl.lit(str(csv_file.name)).alias("source_file")
             ).with_columns(
-                pl.lit(datetime.now(timezone.utc)).alias("ingested_at")
+                pl.lit(ingested_at).alias("ingested_at")
             ) \
             .select(reject_columns)
         rejected.append(rejected_rows.collect())
@@ -93,13 +94,18 @@ def run(raw_dir: str = "data/raw", output_dir: str = "output/bronze") -> None:
                 ),
             ) \
             .with_columns(
+                pl.lit(str(csv_file.name)).alias("source_file")
+            ).with_columns(
+                pl.lit(ingested_at).alias("ingested_at")
+            ) \
+            .with_columns(
                 pl.col("started_at").dt.year().alias("year")
             ) \
             .with_columns(
                 pl.col("started_at").dt.month().alias("month")
             ) \
             .collect()
-        out_path = Path(output_dir) / "trips" 
+        out_path = Path(output_dir) / "bronze" / "trips" 
         clean_data.write_parquet(
             out_path,
             partition_by=["year", "month"],
@@ -107,12 +113,17 @@ def run(raw_dir: str = "data/raw", output_dir: str = "output/bronze") -> None:
         )
     if rejected:
         out_df = pl.concat(rejected, how="vertical_relaxed")
-    out_path = Path(output_dir) / "_rejects" / "trips_rejects.parquet"
+    out_path = Path(output_dir) / "bronze" / "_rejects" / "trips_rejects.parquet"
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_df.write_parquet(out_path)
 
 def main():
     run()
+    trips_1 = pl.read_parquet(Path("output/bronze") / "trips" / "year=2024"/"month=1"/"*.parquet")
+    rejected = pl.read_parquet(Path("output/bronze") / "_rejects" / "trips_rejects.parquet")
+
+    print(trips_1)
+    print(rejected)
 
 if __name__ == "__main__":
     main()
