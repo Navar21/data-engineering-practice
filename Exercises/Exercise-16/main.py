@@ -1,4 +1,3 @@
-
 import json
 from pathlib import Path
 import duckdb
@@ -22,7 +21,6 @@ class DataQualityError(Exception):
 
 def parse_file(csv_file, incoming_dir, raw_schema, ingested_at):
     """Parse a CSV file and separate rejected rows from clean rows."""
-
     lazy_df = pl.scan_csv(Path(incoming_dir) / csv_file)
 
     expected_cols = list(raw_schema.keys())
@@ -112,7 +110,6 @@ def parse_file(csv_file, incoming_dir, raw_schema, ingested_at):
 
 def check_quality(csv_file, lazy_df, clean_data, rejected_rows):
     """Check whether a file passes all data quality gates."""
-
     rejected_count = rejected_rows.select(pl.len()).collect().item()
     raw_count = lazy_df.select(pl.len()).collect().item()
 
@@ -152,9 +149,7 @@ def check_quality(csv_file, lazy_df, clean_data, rejected_rows):
 
 def dedupe_file(incoming_df, bronze_table):
     """Remove ride IDs that already exist in the Bronze table."""
-
     incoming_ride_ids = incoming_df["ride_id"].to_list()
-
     if incoming_ride_ids:
         arrow_table = bronze_table.scan(
             row_filter=In("ride_id", incoming_ride_ids),
@@ -199,7 +194,6 @@ def commit_file(new_rows_df, bronze_table, processed_files, csv_file):
 
 def refresh_gold(temp_arrow_table, bronze_table, gold_table):
     """Refresh the Gold partition affected by the newly committed rows."""
-
     if temp_arrow_table.num_rows > 0:
         con = duckdb.connect()
 
@@ -231,12 +225,8 @@ def refresh_gold(temp_arrow_table, bronze_table, gold_table):
 
         gold_table.dynamic_partition_overwrite(data)
 
-def run(
-    incoming_dir: str = "data/incoming",
-    warehouse_dir: str = "warehouse"
-) -> dict:
+def run(incoming_dir: str = "data/incoming", warehouse_dir: str = "warehouse") -> dict:
     """Load every not-yet-processed file into Bronze, then refresh Gold."""
-
     RAW_SCHEMA = {
         "ride_id": pl.String,
         "rideable_type": pl.String,
@@ -279,7 +269,6 @@ def run(
 
         to_be_processed.append(csv_file)
 
-    rejected = []
     updated_processed_files = []
     ingested_at = datetime.now(timezone.utc)
 
@@ -292,8 +281,6 @@ def run(
             RAW_SCHEMA,
             ingested_at
         )
-
-        rejected.append(rejected_rows.collect())
 
         lazy_df = pl.scan_csv(Path(incoming_dir) / csv_file)
 
