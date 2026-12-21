@@ -2,6 +2,7 @@ from pathlib import Path
 import csv
 import requests
 import pandas as pd
+import time
 from bs4 import BeautifulSoup
 
 URL = 'https://www.ncei.noaa.gov/data/local-climatological-data/access/2021/'
@@ -50,7 +51,7 @@ def fetch_content():
                     files.append((last_modified, csv_link["href"]))
             if not files:
                 raise RunTimeError(f"No csv files found at {URL}")
-
+                         
             files.sort(key=lambda file: file[0], reverse=True)
             filename = files[0][1]
             last_modified = files[0][0]
@@ -63,9 +64,8 @@ def fetch_content():
                 raise RuntimeError(
                     f"Request failed after {MAX_RETRIES} attempted"
                 ) from e
-            else:
-                print(f"Trying again after {2 ** (attempt - 1)}")
-                time.sleep(2 ** (attempt - 1))  # 1s, 2s, 4s        
+            print(f"Trying again after {2 ** (attempt - 1)} seconds")
+            time.sleep(2 ** (attempt - 1))        
 
 if __name__ == "__main__":
     fetch_content()
