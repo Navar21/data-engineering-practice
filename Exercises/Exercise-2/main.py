@@ -6,6 +6,8 @@ from bs4 import BeautifulSoup
 
 URL = 'https://www.ncei.noaa.gov/data/local-climatological-data/access/2021/'
 
+MAX_RETRIES = 3
+
 def convert_to_dataframe(file, filename, last_modified):
     print(f'Filename: {filename}')
     print(f'Last Modified: {last_modified}')
@@ -23,8 +25,7 @@ def write_to_file(filename):
     get_data = URL + filename
     response = requests.get(get_data)
     if response.status_code != 200:
-        print(f"Failed to download {get_data}: {response.status_code}")
-        return
+        raise RunTimeError(f"Failed to download {get_data}: {response.status_code}")
     else:
         filename = get_data.split("/")[-1]
         file = filepath / filename
@@ -34,26 +35,37 @@ def write_to_file(filename):
 
 def fetch_content():
     # your code here
-    response = requests.get(URL)
-    if response.status_code != 200:
-        print(f"Request failed! due to {response.status_code}")
-        return
-    else:
-        files = []
-        soup = BeautifulSoup(response.text, 'html.parser')
-        for row in soup.find_all("tr"):
-            csv_link = row.find("a", href=True)
-            last_modified = row.find("td", align="right")
-            if csv_link and csv_link['href'].endswith('.csv') and last_modified:
-                last_modified = last_modified.get_text(strip=True)
-                files.append((last_modified, csv_link["href"]))
+    for attempt in range(1, MAX_RETRIES + 1):
+        try:
+            response = requests.get(URL)
+            if response.status_code != 200:
+                raise RuntimeError(f"Request failed due to {response.status_code}")
+            files = []
+            soup = BeautifulSoup(response.text, 'html.parser')
+            for row in soup.find_all("tr"):
+                csv_link = row.find("a", href=True)
+                last_modified = row.find("td", align="right")
+                if csv_link and csv_link['href'].endswith('.csv') and last_modified:
+                    last_modified = last_modified.get_text(strip=True)
+                    files.append((last_modified, csv_link["href"]))
+            if not files:
+                raise RunTimeError(f"No csv files found at {URL}")
 
-        files.sort(key=lambda file: file[0], reverse=True)
-        filename = files[0][1]
-        last_modified = files[0][0]
-        return filename, last_modified
+            files.sort(key=lambda file: file[0], reverse=True)
+            filename = files[0][1]
+            last_modified = files[0][0]
+            path = write_to_file(filename)
+            convert_to_dataframe(path, filename, last_modified)
+            break
+
+        except requests.RequestException as e:
+            if attempt == MAX_RETRIES:
+                raise RuntimeError(
+                    f"Request failed after {MAX_RETRIES} attempted"
+                ) from e
+            else:
+                print(f"Trying again after {2 ** (attempt - 1)}")
+                time.sleep(2 ** (attempt - 1))  # 1s, 2s, 4s        
 
 if __name__ == "__main__":
-    filename, last_modified = fetch_content()
-    path = write_to_file(filename)
-    convert_to_dataframe(path, filename, last_modified)
+    fetch_content()
