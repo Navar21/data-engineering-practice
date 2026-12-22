@@ -3,14 +3,13 @@ import csv
 from pathlib import Path
 
 def flatten_json(data):
-    items = [item
-    for key, value in data.items()
-    for item in (
-        flatten_json(value).items()
-        if isinstance(value, dict)
-        else [(key, value)]
-    )]
-    return dict(items)
+    result ={}
+    for key, value in data.items():
+        if isinstance(value, dict):
+            result.update(flatten_json(value))
+        else:
+            result[key] = value
+    return result
 
 def convert_to_csv(json_files):
     rows = []
@@ -19,7 +18,7 @@ def convert_to_csv(json_files):
             data = json.load(f)
             rows.append(flatten_json(data))
     if not rows:
-        return
+        raise ValueError("No .json files found")
     fieldnames = list(dict.fromkeys(key for row in rows for key in row))
 
     with open("output.csv", "w", newline="", encoding="utf-8") as csv_file:
